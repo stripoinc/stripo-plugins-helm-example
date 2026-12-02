@@ -65,9 +65,11 @@ services=(
   "screenshot-service"
   "stripe-html-cleaner-service"
   "stripe-html-gen-service"
+  # Keep stripo-plugin-details-service above stripo-plugin-api-gateway:
+  # from release 2.86.2 (V1 1.208.0) the gateway needs the new details service.
+  "stripo-plugin-details-service"
   "stripo-plugin-api-gateway"
   "stripo-plugin-custom-blocks-service"
-  "stripo-plugin-details-service"
   "stripo-plugin-documents-service"
   "stripo-plugin-image-bank-service"
   "stripo-plugin-proxy-service"

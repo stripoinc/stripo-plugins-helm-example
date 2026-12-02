@@ -2,6 +2,24 @@
 
 This document is designed to assist you in migrating your Stripo environment to the latest release version.
 
+## Update as of December 1, 2026
+
+Applies from **Stripo Plugin V2 release 2.86.2** and **Stripo Plugin V1 release 1.208.0**.
+
+### Key Changes
+
+- `stripo-plugin-api-gateway` now verifies plugin credentials through a new endpoint of `stripo-plugin-details-service`.
+- `stripo-plugin-details-service` can check which internal service calls it. It only logs the result and blocks nothing. No configuration is needed.
+- `resources/helm/manage_charts.sh` now upgrades `stripo-plugin-details-service` before `stripo-plugin-api-gateway`.
+
+### Action Required
+
+1. Upgrade `stripo-plugin-details-service` and `stripo-plugin-api-gateway` to the same release: **the details service first, then the gateway**. A gateway from this release does not work with an older details service: the plugin token request (`POST /api/v1/auth`) gets `404` and the editor does not open. The new details service works with an older gateway.
+2. The updated `resources/helm/manage_charts.sh` already uses this order. If you keep your own copy of the script or deploy with other tooling, move `"stripo-plugin-details-service"` above `"stripo-plugin-api-gateway"` yourself.
+3. To roll back, use the reverse order: the gateway first, then the details service.
+
+Warnings `Plugin details access would be denied once enforced, caller: anonymous` in the `stripo-plugin-details-service` logs are expected and harmless. One line is written per request.
+
 ## Update as of November 13, 2026
 
 Applies from **Stripo Plugin V2 release 2.86.2**.
