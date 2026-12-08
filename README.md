@@ -57,7 +57,7 @@
      - [Configure the URL Validator Service](#configure-the-url-validator-service)
      - [Route the API Gateway for the URL Checker](#route-the-api-gateway-for-the-url-checker)
      - [Open URL Checker in the Editor](#open-url-checker-in-the-editor)
-   - [Step 15: Configure Video link previews (for V2 only)](#step-15-configure-video-link-previews-for-v2-only)
+   - [Step 15: Configure Video link previews](#step-15-configure-video-link-previews-for-v2-only)
      - [Configure the Video Metadata Service](#configure-the-video-metadata-service)
      - [Route the API Gateway for Video link previews](#route-the-api-gateway-for-video-link-previews)
    - [Step 16: Configure Browser Pool (for V2 only)](#step-16-configure-browser-pool-for-v2-only)
@@ -136,7 +136,7 @@ The table below outlines the current microservices, their roles, and their requi
 | **stripo-calendar-link-service**        | Generates "Add to calendar" links (Google Calendar, Outlook, Apple/ICS, Yahoo) for date-related blocks. | false        | false           | true            |
 | **stripo-video-processing-service**     | Optional. Play-in-email for the Video block: upload an MP4; the editor generates a poster and an animated GIF (play-button overlay) as fallback. | false        | false           | false           |
 | **stripo-url-validator-service**        | Optional. URL Checker for Editor V2: checks links and image URLs from the email (HTTP status, redirects, shorteners, slow pages, and Google Web Risk when the customer sets a key). | false        | false           | false           |
-| **stripo-video-metadata-service**       | Required for Editor V2. Resolves a thumbnail and a title for a video link (YouTube, Vimeo, TikTok, Loom, and others). The Video block does not save a new link without it. | false        | false           | true            |
+| **stripo-video-metadata-service**       | Required. Resolves a thumbnail and a title for a video link. Editor V2: all video links (YouTube, Vimeo, TikTok, Loom, and others). Editor V1, from 1.209.0: TikTok links only. The Video block does not save a new link without it. | false        | true           | true            |
 | **browser-pool-service**                | Optional. Runs headless Chromium instances. merge-service uses them to measure the rendered layout of an email on the server when `BLOCKS_PATCH_PLUGINS_ENABLED=true`. | false        | false           | false           |
 
 ### Notes:
@@ -1382,7 +1382,7 @@ Deploy this service and set `service.urlvalidator.url` before users open the mod
 
 See [URL Checker](https://plugin.stripo.email/editor-configuration/url-checker).
 
-### Step 15: Configure Video link previews (for V2 only)
+### Step 15: Configure Video link previews
 
 The Video block in **Stripo Editor V2** asks `stripo-video-metadata-service` for the thumbnail and the title of a video link (YouTube, Vimeo, TikTok, Loom, and others). This service is **required**, from plugin release **2.82.1**. It is not Play-in-email. Play-in-email is the separate, optional `stripo-video-processing-service` (Step 13).
 
@@ -1390,7 +1390,11 @@ Release **2.82.0** already lists this service, but its api-gateway image does no
 
 Without this service, entering a video link shows **Video not found** and the link is not written into the email. Pictures already saved in existing emails stay as they are.
 
-The service needs **no PostgreSQL database** and **no token issued by Stripo**. It uses the same standalone Redis as the rest of the stack (not Redis Cluster). It does need **your own YouTube Data API key**. While that key is empty the pod does not become ready, and the editor shows the same **Video not found** message.
+**Stripo Editor V1** uses this service from release 1.209.0, for TikTok links only. TikTok no longer returns a thumbnail to the browser, so the V1 Video block asks this service through the api-gateway. YouTube, Vimeo and other links are still resolved in the browser in V1. Without the service, a new TikTok link in V1 shows Video not found, and the api-gateway answers 500 with an empty body.
+
+The service fetches video data from the providers itself, so its pod needs outbound HTTPS access to their hosts: www.googleapis.com (YouTube Data API), *.ytimg.com, vimeo.com, api.vimeo.com, www.tiktok.com, vm.tiktok.com, vt.tiktok.com, www.loom.com. For **Editor V1** this is a new requirement: before 1.209.0 the browser called TikTok directly.
+
+The service needs **no PostgreSQL database** and **no token issued by Stripo**. It uses the same standalone Redis as the rest of the stack (not Redis Cluster). It does need **your own YouTube Data API key**. While that key is empty, the pod does not become ready, and the editor shows the same **Video not found** message.
 
 It is listed in `./resources/helm/manage_charts.sh` but **commented out by default**. Set the key first, then uncomment `"stripo-video-metadata-service"`. An empty key keeps the pod unready, and `rollout status` would stop the rest of the script. Then run the script as in [Step 8](#step-8-deploy-microservices).
 
@@ -1447,6 +1451,8 @@ configmap:
 | `redisson.*.password` / `redisson.*.authorized` | Match your Redis. The example values use the same `test` password as the other charts. |
 | `video-metadata.youtube.api-key` | Required. Your own YouTube Data API key. While it is empty the pod does not become ready, and a new video link shows **Video not found**. Stripo does not supply this key for a self-hosted install. |
 
+Without Redis the service still works, without the cache.
+  
 Requests 750Mi and 50m CPU, limits 1300Mi and 1 CPU. The Java heap stays `-Xmx512m`. Autoscaling in this chart is off (1 pod). The service listens on port `8080` and exposes health probes on `8081`.
 
 #### Route the API Gateway for Video link previews
