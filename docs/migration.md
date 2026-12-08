@@ -4,15 +4,15 @@ This document is designed to assist you in migrating your Stripo environment to 
 
 ##  Update as of December 2026
 
-Applies from Stripo Plugin V1 release 1.209.0.
+Applies from **Stripo Plugin V1 release 1.209.0**.
 
 ### Key Changes
-The V1 Video block resolves TikTok links through stripo-video-metadata-service (TikTok no longer returns a thumbnail to the browser). Until now this service was needed only for Editor V2.
-Without it, a new TikTok link in V1 shows Video not found. YouTube, Vimeo and other links in V1 are not affected: they are still resolved in the browser.
+The V1 Video block resolves TikTok links through **stripo-video-metadata-service** (TikTok no longer returns a thumbnail to the browser). Until now this service was needed only for Editor V2.
+Without it, a new TikTok link in V1 shows **Video not found**. YouTube, Vimeo and other links in V1 are not affected: they are still resolved in the browser.
 
 ### Action Required
 
-V1-only installations: deploy `stripo-video-metadata-service` as described in Step 15, with the image tag from the V1 1.209.0 `version.json`, and set `service.videometadata.url` in the
+**V1-only installations**: deploy `stripo-video-metadata-service` as described in Step 15, with the image tag from the V1 1.209.0 `version.json`, and set `service.videometadata.url` in the
 api-gateway. The pod needs outbound HTTPS access to www.tiktok.com.
 
 **Installations that already run the service for V2**: nothing to do.
