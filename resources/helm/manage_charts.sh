@@ -111,7 +111,8 @@ services=(
   # Uncomment after you set your own YouTube Data API key in
   # charts/stripo-video-metadata-service.yaml (video-metadata.youtube.api-key).
   # An empty key keeps the pod unready, and rollout status stops the script.
-  # No database.
+  # No database. 
+  # Required for Editor V2, and for Editor V1 from 1.209.0 (TikTok links).
   #"stripo-video-metadata-service"
   #---------------------------------------------------
 
