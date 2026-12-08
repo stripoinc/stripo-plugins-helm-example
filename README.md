@@ -57,7 +57,7 @@
      - [Configure the URL Validator Service](#configure-the-url-validator-service)
      - [Route the API Gateway for the URL Checker](#route-the-api-gateway-for-the-url-checker)
      - [Open URL Checker in the Editor](#open-url-checker-in-the-editor)
-   - [Step 15: Configure Video link previews](#step-15-configure-video-link-previews-for-v2-only)
+   - [Step 15: Configure Video link previews](#step-15-configure-video-link-previews)
      - [Configure the Video Metadata Service](#configure-the-video-metadata-service)
      - [Route the API Gateway for Video link previews](#route-the-api-gateway-for-video-link-previews)
    - [Step 16: Configure Browser Pool (for V2 only)](#step-16-configure-browser-pool-for-v2-only)
