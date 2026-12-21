@@ -1539,7 +1539,7 @@ To turn the server-side adjustments off again, remove the variable (or set it to
 
 ### Step 17: Configure SSRF Protection
 
-Several services request URLs that come from plugin settings or from the content of an email. The SSRF protection makes these requests go only to public addresses: a host that resolves to a private, loopback or link-local address is blocked, and so is every redirect to one. Only `http` and `https` are allowed. Optional, recommended. Available from the first release after V2 **2.90.1**.
+Several services request URLs that come from plugin settings or from the content of an email. The SSRF protection makes these requests go only to public addresses: a host that resolves to a private, loopback or link-local address is blocked, and so is every redirect to one. Only `http` and `https` are allowed. Optional, recommended. Available from release **2.91.0**.
 
 The protection is **off by default**. Turn it on per service with `stripo.ssrf.use-safe-client=true` in its `application.properties`. Each of the charts below already has the commented lines:
 

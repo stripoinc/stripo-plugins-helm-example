@@ -4,7 +4,7 @@ This document is designed to assist you in migrating your Stripo environment to 
 
 ## Update as of December 21, 2026
 
-Applies from the first release after **Stripo Plugin V2 release 2.90.1**.
+Applies from **Stripo Plugin V2 release 2.91.0**.
 
 ### Key Changes
 
