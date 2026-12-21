@@ -48,3 +48,8 @@ configmap:
       plugin.service.pluginDetailsUrl=http://stripo-plugin-details-service:8080
       stripo.security.service.baseUrl=http://stripo-security-service:8080
       stripo.security.service.passwordV2=secret
+      # SSRF protection for the API storage, upload by link and the storage check (Step 17).
+      # Requests go only to public addresses, and each redirect is checked.
+      # stripo.ssrf.use-safe-client=true
+      # Internal hosts that must stay reachable, comma-separated hostnames (not IPs):
+      # stripo.ssrf.allowed-hosts=api.internal.example.com

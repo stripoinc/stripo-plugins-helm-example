@@ -2,6 +2,21 @@
 
 This document is designed to assist you in migrating your Stripo environment to the latest release version.
 
+## Update as of December 21, 2026
+
+Applies from the first release after **Stripo Plugin V2 release 2.90.1**.
+
+### Key Changes
+
+- **SSRF protection** for the requests that services make to URLs from plugin settings and from emails: only public addresses, every redirect is checked. Seven services support it: `stripo-plugin-api-gateway`, `stripo-plugin-drafts-service`, `stripo-plugin-documents-service`, `stripo-plugin-proxy-service`, `stripo-timer-api`, `stripe-html-cleaner-service`, `ai-service`. **Off by default**, nothing changes until you turn it on.
+- **Azure storage endpoints are restricted, with no setting.** `stripo-plugin-documents-service` accepts only `https` and official Azure Blob hosts in an Azure connection string. A custom domain in `BlobEndpoint`, an `http` endpoint and `UseDevelopmentStorage` stop working.
+- **Google Cloud storage accepts only service account keys.** Other credential types in the key JSON are rejected, and tokens are always requested from `https://oauth2.googleapis.com/token`.
+
+### Action Required
+
+1. **If your Azure storage uses a custom domain, an `http` endpoint or an emulator**, add its host to `stripo.ssrf.allowed-hosts` in `charts/stripo-plugin-documents-service.yaml` before the upgrade. Use a hostname, not an IP address.
+2. **Turn on the SSRF protection (recommended).** Follow [Step 17](https://github.com/stripoinc/stripo-plugins-helm-example/blob/main/README.md#step-17-configure-ssrf-protection). Before you do, list the internal hosts that the services must still reach (plugin API URLs, an API storage, internal images and fonts) in `stripo.ssrf.allowed-hosts`. Otherwise requests to them fail.
+
 ##  Update as of December 2026
 
 Applies from **Stripo Plugin V1 release 1.209.0**.

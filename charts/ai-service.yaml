@@ -40,3 +40,8 @@ configmap:
       spring.datasource.password=password_ai_service
       chat-gpt.model=gpt-4o
       chat-gpt.temperature=1.0
+      # SSRF protection for web pages opened by the AI tools (Step 17).
+      # Requests go only to public addresses, and each redirect is checked.
+      # stripo.ssrf.use-safe-client=true
+      # Internal hosts that must stay reachable, comma-separated hostnames (not IPs):
+      # stripo.ssrf.allowed-hosts=api.internal.example.com

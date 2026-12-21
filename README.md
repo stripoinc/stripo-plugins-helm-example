@@ -63,6 +63,11 @@
    - [Step 16: Configure Browser Pool (for V2 only)](#step-16-configure-browser-pool-for-v2-only)
      - [Configure the Browser Pool Service](#configure-the-browser-pool-service)
      - [Turn On Server-Side Adjustments in merge-service](#turn-on-server-side-adjustments-in-merge-service)
+   - [Step 17: Configure SSRF Protection](#step-17-configure-ssrf-protection)
+     - [Find Internal Addresses Before You Turn It On](#find-internal-addresses-before-you-turn-it-on)
+     - [Turn On the Protection](#turn-on-the-protection)
+     - [Check and Roll Back](#check-and-roll-back)
+     - [Azure Blob Storage Endpoints](#azure-blob-storage-endpoints)
 6. [Testing](#testing)
    - [Stripo Editor V1](#stripo-editor-v1)
    - [Stripo Editor V2](#stripo-editor-v2)
@@ -1531,6 +1536,56 @@ With the flag on and `browser-pool-service` unavailable:
 If the service is running but a measurement times out, the result depends on the measurement. A timeout of an Outlook button or block-height measurement also fails the update with HTTP 500, and nothing is saved. If only an image-size measurement times out, the update can be saved without the adjustment that depends on that measurement.
 
 To turn the server-side adjustments off again, remove the variable (or set it to `"false"`) and upgrade `merge-service`. This turns off all the adjustments listed above, not only those that use `browser-pool-service`: changes made through the API are again saved as they arrive. You can then remove `browser-pool-service`.
+
+### Step 17: Configure SSRF Protection
+
+Several services request URLs that come from plugin settings or from the content of an email. The SSRF protection makes these requests go only to public addresses: a host that resolves to a private, loopback or link-local address is blocked, and so is every redirect to one. Only `http` and `https` are allowed. Optional, recommended. Available from the first release after V2 **2.90.1**.
+
+The protection is **off by default**. Turn it on per service with `stripo.ssrf.use-safe-client=true` in its `application.properties`. Each of the charts below already has the commented lines:
+
+| Chart | What the protection covers |
+| --- | --- |
+| `stripo-plugin-api-gateway` | `permissionsApi` and `counterWebhookApi` from the plugin settings |
+| `stripo-plugin-drafts-service` | `autoSaveApi` from the plugin settings |
+| `stripo-plugin-documents-service` | API storage, upload of an image by link, the storage check |
+| `stripo-plugin-proxy-service` | Images and fonts loaded through the proxy |
+| `stripo-timer-api` | The image shown after a timer expires |
+| `stripe-html-cleaner-service` | Images measured for AMP and fonts of the email |
+| `ai-service` | Web pages opened by the AI tools |
+
+#### Find Internal Addresses Before You Turn It On
+
+With the protection on, a URL on your internal network stops working unless its host is listed in `stripo.ssrf.allowed-hosts` of that service. Check first:
+
+- the `permissionsApi`, `counterWebhookApi` and `autoSaveApi` URLs in the plugin configuration (Step 2);
+- the URL of an API image storage;
+- images, fonts and timer images that the emails load from internal hosts;
+- for `stripe-html-cleaner-service`, the host of `base.app.url` if it is internal: relative image URLs are resolved against it.
+
+List these hosts in `stripo.ssrf.allowed-hosts` of the service that requests them:
+
+```properties
+stripo.ssrf.use-safe-client=true
+stripo.ssrf.allowed-hosts=api.internal.example.com,cdn.internal.example.com
+```
+
+- Use hostnames, comma-separated. Most of these services reject a URL with an IP address even when the address is listed, so replace such a URL with a hostname.
+- The list belongs to one service. Set it in every service that needs the host.
+- `stripo-plugin-documents-service` has `nginx` in this list by default. Your own value replaces it.
+
+#### Turn On the Protection
+
+Uncomment the lines in the chart of a service, set `stripo.ssrf.allowed-hosts` if needed, and upgrade the service with the script from [Step 8](#step-8-deploy-microservices). The setting is read at startup. We recommend one service at a time.
+
+#### Check and Roll Back
+
+- `stripo-plugin-documents-service`, `stripo-plugin-api-gateway` and `stripo-plugin-drafts-service` log `SSRF toggle: stripo.ssrf.use-safe-client=true` at startup. If the line says `absent/false`, the setting was not applied.
+- A blocked request is logged with `SSRF Protection`.
+- To roll back, comment the line out again (or set `false`) and upgrade the service.
+
+#### Azure Blob Storage Endpoints
+
+This rule applies **without the setting above**. An Azure connection string (the plugin storage of type Azure) must point to `https` and an official Azure Blob host: `*.blob.core.windows.net`, `*.blob.core.usgovcloudapi.net` or `*.blob.core.chinacloudapi.cn`. A custom domain in `BlobEndpoint`, a plain `http` endpoint and `UseDevelopmentStorage` are rejected. To keep such an endpoint, list its host in `stripo.ssrf.allowed-hosts` of `stripo-plugin-documents-service`.
 
 ## Testing
 

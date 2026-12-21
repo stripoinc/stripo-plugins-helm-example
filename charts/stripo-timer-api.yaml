@@ -45,3 +45,8 @@ configmap:
       timer.username=Admin
       timer.password=secret
       spring.security.user.passwordV2=secret
+      # SSRF protection for the image shown after a timer expires (Step 17).
+      # Requests go only to public addresses, and each redirect is checked.
+      # stripo.ssrf.use-safe-client=true
+      # Internal hosts that must stay reachable, comma-separated hostnames (not IPs):
+      # stripo.ssrf.allowed-hosts=api.internal.example.com

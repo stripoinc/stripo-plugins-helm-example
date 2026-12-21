@@ -60,6 +60,11 @@ configmap:
       redisson.url=redis://redis:6379
       redisson.password=test
       redisson.authorized=true
+      # SSRF protection for permissionsApi and counterWebhookApi URLs from the plugin settings (Step 17).
+      # Requests go only to public addresses, and each redirect is checked.
+      # stripo.ssrf.use-safe-client=true
+      # Internal hosts that must stay reachable, comma-separated hostnames (not IPs):
+      # stripo.ssrf.allowed-hosts=api.internal.example.com
 
 ingress:
   enabled: true
