@@ -2,6 +2,108 @@
 
 This document is designed to assist you in migrating your Stripo environment to the latest release version.
 
+## Update as of December 29, 2026
+
+Applies from Stripo Plugin V1 release 1.212.0.
+
+### Key Changes
+
+Protection against SSRF (server-side request forgery) is now **on by default**. When a service calls a URL that comes from the plugin configuration, an API request, or an email, it connects only to public addresses. The address is checked at the moment of connection, and again after every redirect that the service follows.
+
+- `stripo.ssrf.use-safe-client` now defaults to `true`. You do not need to set it. 
+- `stripo.ssrf.allowed-hosts` now accepts masks such as `*.example.com`. Earlier releases accept only exact hostnames.
+- Hosts that resolve to a private, loopback, or link-local address are blocked. This includes Kubernetes service names such as `http://my-service:8080`. If your API is on an internal host, list the host or a mask as described below. Otherwise the calls stop working after the upgrade.
+- `stripo-plugin-proxy-service` does not load images larger than 20 MB, and `stripo-timer-api` does not load images larger than 10 MB. To change the limit, set `stripo.ssrf.max-response-size-bytes` (in bytes).
+- `stripo-plugin-documents-service` accepts an Azure storage connection string only with an `https` endpoint on an official Azure Blob host: `*.blob.core.windows.net`, `*.blob.core.usgovcloudapi.net`, or `*.blob.core.chinacloudapi.cn`. `imageGallery.azureBaseDownloadUrl` is not affected.
+
+Other changes in this release:
+
+- Every tab of the image gallery must have a `key` (`imageGallery.tabs[].key`). The key names the folder of the tab. A tab without a key no longer falls back to the root folder of the library. 
+- `stripe-html-gen-service` starts when its Redis URL is empty. In V2 **2.90.2**–**2.90.4** and V1 **1.211.0** it failed at startup with `URI must not be empty`, unless `htmlgen.outbound-fetch.rate-limit-enabled` was `false`. Without Redis, the request limit for data feeds and link previews is off, and the service logs a warning about it.
+
+### Action Required
+
+**Nothing to do** if all the URLs below are on public hosts, you do not use a custom Azure Blob endpoint, and every image gallery tab has a `key`.
+
+**If you left `stripo.ssrf.use-safe-client` off on purpose**, note that the upgrade turns it on. List your internal hosts before the upgrade. If you are not ready, set `stripo.ssrf.use-safe-client=false` explicitly in each service from the table below.
+
+1. **Before the upgrade, find the URLs that use internal hosts** and add each host to the service that calls it:
+
+   | What the service calls | Service |
+   | --- | --- |
+   | `permissionsApi.url`, `editorPermissionsApi.url`, `counterWebhookApi.url` | `stripo-plugin-api-gateway` |
+   | `autoSaveApi.url` | `stripo-plugin-drafts-service` |
+   | `imageGallery.api.url` and the image URLs it returns; images uploaded by link; a custom Azure Blob endpoint | `stripo-plugin-documents-service` |
+   | The image shown after a countdown timer expires | `stripo-timer-api` |
+   | Images of an email, to read their dimensions | `stripe-html-cleaner-service` |
+
+   The plugin configuration is in the `plugins` table of the `stripo-plugin-details-service` database:
+
+   ```sql
+   SELECT plugin_id,
+          config::jsonb #>> '{permissionsApi,url}'       AS permissions_api,
+          config::jsonb #>> '{editorPermissionsApi,url}' AS editor_permissions_api,
+          config::jsonb #>> '{counterWebhookApi,url}'    AS counter_webhook_api,
+          config::jsonb #>> '{autoSaveApi,url}'          AS auto_save_api,
+          config::jsonb #>> '{imageGallery,api,url}'     AS image_storage_api
+   FROM plugins;
+   ```
+
+2. **Add the hosts to `stripo.ssrf.allowed-hosts`** in the `application.properties` block of `charts/<service>.yaml`, separated by commas:
+
+   ```properties
+   stripo.ssrf.allowed-hosts=api.internal.example.com,my-service,*.images.example.com
+   ```
+
+   Each item is an exact hostname or a mask:
+
+   | Item | Allows | Does not allow |
+   | --- | --- | --- |
+   | `images.example.com` | `images.example.com` | `a.images.example.com` |
+   | `*.example.com` | `images.example.com`, `a.b.example.com` | `example.com`, `myexample.com` |
+
+   To allow a domain together with its subdomains, list both: `example.com,*.example.com`. The asterisk works only at the beginning, followed by a dot. Items such as `*`, `cdn*.example.com`, or `a.*.example.com` allow nothing.
+
+> List only hosts that you control: the address check is off for them. Use a mask only for a domain where you control all subdomains. Write hostnames without the protocol, port, or path. Use hostnames, not IP addresses.
+
+3. **Find image gallery tabs without a key** in the `stripo-plugin-details-service` database:
+
+   ```sql
+   SELECT plugin_id, tab
+   FROM plugins,
+        jsonb_array_elements(
+            CASE WHEN jsonb_typeof(config::jsonb #> '{imageGallery,tabs}') = 'array'
+                 THEN config::jsonb #> '{imageGallery,tabs}'
+            END) AS tab
+   WHERE COALESCE(TRIM(tab ->> 'key'), '') = '';
+   ```
+
+   If the query returns rows, set a unique `key` for each of these tabs before the upgrade. Files that were uploaded without a key stay in the root of the library and do not appear in the new folder. If you need them there, move them in your storage.
+
+4. **If you set `htmlgen.outbound-fetch.rate-limit-enabled=false` only because `stripe-html-gen-service` did not start without Redis**, you can remove it after the upgrade.
+
+### How to Check
+
+When a service starts, it writes one line that shows whether the protection is on:
+
+```text
+SSRF protection: client=SAFE, stripo.ssrf.use-safe-client=true, allowedHosts=[*.images.example.com, api.internal.example.com]
+```
+
+- `client=SAFE`: the protection is on. `client=LEGACY` (a warning): it is off, because `stripo.ssrf.use-safe-client` is `false`.
+- `allowedHosts` is the list that the service has read. Check that it contains your hosts and masks.
+- These services write the line: `stripo-plugin-api-gateway`, `stripo-plugin-documents-service`, `stripo-plugin-drafts-service`, `stripo-plugin-proxy-service`, `stripo-timer-api`, `stripe-html-cleaner-service`, and `ai-service`. The other services do not write it: they have no such switch, or do not call such URLs.
+
+To check a service:
+
+```shell
+kubectl logs deploy/stripo-timer-api -n <namespace> | grep "SSRF protection: client="
+```
+
+Then open the editor, save an email, and upload an image. If a call is blocked, the logs of the service contain `SSRF Protection:`, followed by the host or the reason.
+
+If you cannot list the hosts right away, you can temporarily set `stripo.ssrf.use-safe-client=false` in the affected service. This turns the protection off for that service, so remove the property as soon as the hosts are listed.
+
 ##  Update as of December 2026
 
 Applies from **Stripo Plugin V1 release 1.209.0**.
